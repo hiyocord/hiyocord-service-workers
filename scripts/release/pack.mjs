@@ -1,0 +1,86 @@
+/**
+ * ビルド済みのサービスを、配布用の成果物(bundle.tar.gzとrelease.json)にまとめる
+ *
+ * Usage: node scripts/release/pack.mjs <パッケージのディレクトリ> <出力先>
+ */
+import { execFileSync } from "node:child_process";
+import { createHash } from "node:crypto";
+import { cpSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join, resolve } from "node:path";
+import { pathToFileURL } from "node:url";
+import { gzipSync } from "node:zlib";
+import { createManifest } from "@hiyocord/hiyocord-nexus-core";
+
+const [packageDir, outDir] = process.argv.slice(2);
+if (!packageDir || !outDir) throw new Error("Usage: pack.mjs <packageDir> <outDir>");
+const readJson = (path) => JSON.parse(readFileSync(path, "utf8"));
+
+const { version, healthPath, inputs = [] } = readJson(join(packageDir, "package.json"));
+const { id } = readJson("hiyocord-service.json");
+const deployDir = join(packageDir, ".wrangler/deploy");
+const configPath = join(deployDir, readJson(join(deployDir, "config.json")).configPath);
+const config = readJson(configPath);
+const workerDir = dirname(configPath);
+
+// 利用者ごとに違う値や、release.jsonで表現できない設定が混ざっていたら止める
+const problems = [];
+if (!version) problems.push("package.jsonにversionがありません");
+if (!healthPath || !config.version_metadata) problems.push("動作確認に使うhealthPathとversion_metadataが必要です");
+if (config.routes?.length || config.route) problems.push("routesは指定できません");
+if (config.kv_namespaces?.some((it) => it.id)) problems.push("KVのIDは指定できません");
+if (Object.keys(config.vars ?? {}).length) problems.push("varsは使えません。利用者に入力してもらう値はinputsに書いてください");
+if (config.triggers?.crons?.length) problems.push("cronには対応していません");
+if (config.assets) problems.push("静的アセットには対応していません");
+for (const [key, value] of Object.entries(config)) {
+  const items = Array.isArray(value) ? value : (value?.bindings ?? value?.producers ?? []);
+  const known = ["kv_namespaces", "compatibility_flags", "rules", "definedEnvironments", "routes"];
+  if (!known.includes(key) && items.length) problems.push(`${key}には対応していません`);
+}
+const modules = readdirSync(workerDir, { recursive: true }).filter((it) => /\.(m?js|wasm)$/.test(it));
+if (!modules.includes(config.main) || modules.some((it) => !it.endsWith(".js"))) problems.push(`対応していないファイルがあります: ${modules.join(", ")}`);
+if (problems.length) throw new Error(`配布できません:\n- ${problems.join("\n- ")}`);
+
+// コマンドの一覧は、コードから作る。配置するときに決まる値は含めない
+const { default: { registry, service } } = await import(pathToFileURL(resolve(packageDir, "dist/client/manifest.js")).href);
+const { id: _id, base_url, public_key, signature_algorithm, ...manifest } = createManifest(registry, {
+  ...service, id, baseUrl: "https://example.com", publicKey: "", signatureAlgorithm: "ed25519",
+});
+
+const staging = mkdtempSync(join(tmpdir(), "release-"));
+try {
+  for (const it of modules) cpSync(join(workerDir, it), join(staging, "worker", it));
+  // 同じ入力から同じファイルができるように、順序と属性を固定する
+  const tar = execFileSync(
+    "tar",
+    ["--sort=name", "--mtime=@0", "--owner=0", "--group=0", "--numeric-owner", "--mode=u=rwX,go=rX", "--format=ustar", "-cf", "-", "-C", staging, "worker"],
+    { maxBuffer: 256 * 1024 * 1024 }
+  );
+  const bundle = gzipSync(tar, { level: 9 });
+  const release = {
+    schema_version: 1,
+    id,
+    version,
+    health_path: healthPath,
+    commit: execFileSync("git", ["rev-parse", "HEAD"], { encoding: "utf8" }).trim(),
+    inputs,
+    manifest,
+    worker: {
+      main_module: config.main,
+      compatibility_date: config.compatibility_date,
+      compatibility_flags: config.compatibility_flags,
+      observability: config.observability,
+      bindings: [
+        ...(config.kv_namespaces ?? []).map((it) => ({ type: "kv_namespace", name: it.binding })),
+        { type: "version_metadata", name: config.version_metadata.binding },
+      ],
+    },
+    bundle: { file: "bundle.tar.gz", size: bundle.length, sha256: createHash("sha256").update(bundle).digest("hex") },
+  };
+  mkdirSync(outDir, { recursive: true });
+  writeFileSync(join(outDir, "bundle.tar.gz"), bundle);
+  writeFileSync(join(outDir, "release.json"), `${JSON.stringify(release, null, 2)}\n`);
+  console.log(JSON.stringify(release, null, 2));
+} finally {
+  rmSync(staging, { recursive: true });
+}

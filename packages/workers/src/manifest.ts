@@ -1,26 +1,16 @@
 import { registry } from "./register";
 
+/**
+ * 利用者に見せる説明と、nexusに求める権限。
+ * URLや公開鍵は利用者ごとに違うので、配置するときにupdaterが決める
+ */
 export default {
   registry,
   service: {
-    baseUrl: "https://nexus-test.hiyocord.org",
-    id: "org.hiyocord.nexus-test1",
-    name: "hiyocord nexus test service workers",
-    description: "test",
-    permissions: [
-      {
-        type: "DISCORD_API_SCOPE",
-        scopes: {
-          "/guilds/:guildId": ["GET"]
-        }
-      }
-    ],
+    name: "hiyocord sample",
+    description: "hiyocordのサービスのサンプルです。/sample に応答します",
+    permissions: [],
     messageComponentIds: [],
     modalSubmitIds: []
-  },
-  signing: {
-    algorithm: process.env["ALGORITHM"],
-    publicKey: process.env["PUBLIC_KEY"]
   }
 }
-

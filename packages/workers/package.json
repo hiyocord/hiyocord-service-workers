@@ -1,20 +1,20 @@
 {
+  "name": "hiyocord-service-sample",
+  "version": "0.1.0",
   "private": true,
   "license": "MIT",
   "type": "module",
   "main": "dist/index.js",
   "scripts": {
-    "prebuild": "wrangler-configurer",
-    "build": "vite build",
-    "premanifest": "npm run build",
-    "manifest": "manifest --entryPoint dist/client/manifest.js",
-    "predeploy": "wrangler-configurer",
-    "deploy": "wrangler deploy"
+    "dev": "vite dev",
+    "build": "vite build"
   },
   "dependencies": {
     "@hiyocord/discord-interaction-client": "^0.3.1",
     "@hiyocord/hiyocord-nexus-core": "^0.7.1",
     "discord-api-types": "^0.38.38",
     "hono": "^5.0.0"
-  }
+  },
+  "healthPath": "/health",
+  "inputs": []
 }
