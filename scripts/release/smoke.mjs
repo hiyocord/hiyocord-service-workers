@@ -5,7 +5,7 @@
  */
 import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { getAlgorithm, signRequest } from "@hiyocord/hiyocord-nexus-core";
@@ -20,8 +20,61 @@ const PORT = 8799;
 const toUrl = (path) => `http://127.0.0.1:${PORT}${path}`;
 const request = (path, init) => fetch(toUrl(path), { ...init, signal: AbortSignal.timeout(10_000) });
 
+// Setupには公開URLがないため、updaterと同じようにservice bindingで呼び出す
+const CALLER = `export default {
+  fetch: (request, env) => (new URL(request.url).pathname === "/setup" ? env.SETUP : env.SERVICE).fetch(request),
+};`;
+
 let dev;
 let output = "";
+
+/** 先頭の設定のWorkerだけがリクエストを受け付ける */
+const start = async (...configs) => {
+  const args = configs.flatMap((it) => ["--config", it]);
+  dev = spawn("npx", ["wrangler", "dev", ...args, "--ip", "127.0.0.1", "--port", String(PORT)], { detached: true });
+  for (const stream of [dev.stdout, dev.stderr]) stream.on("data", (it) => (output += it));
+  for (let i = 0; ; i++) {
+    if (await request(healthPath).then(() => true, () => false)) break;
+    if (i >= 30 || dev.exitCode !== null) throw new Error("起動できない");
+    await new Promise((resolve) => setTimeout(resolve, 1000));
+  }
+};
+
+/** npxが起動したプロセスもまとめて止め、ポートが空くまで待つ */
+const stop = async () => {
+  if (!dev?.pid || dev.exitCode !== null) return;
+  const closed = new Promise((resolve) => dev.once("close", resolve));
+  process.kill(-dev.pid);
+  await closed;
+};
+
+/** updaterと同じ手順で、healthPathが足りないと応答した値をSetupに作らせる */
+const createValues = async (serviceConfig, names) => {
+  const caller = join(root, "caller");
+  mkdirSync(caller);
+  writeFileSync(join(caller, "index.js"), CALLER);
+  writeFileSync(join(caller, "wrangler.json"), JSON.stringify({
+    name: "smoke-caller", main: "index.js", compatibility_date: worker.compatibility_date,
+    services: [{ binding: "SERVICE", service: "smoke" }, { binding: "SETUP", service: "smoke", entrypoint: "Setup" }],
+  }));
+  await start(join(caller, "wrangler.json"), serviceConfig);
+
+  const health = await request(healthPath);
+  const { version_id, missing = [] } = await health.json();
+  const unknown = missing.filter((it) => !names.includes(it));
+  assert.deepEqual(unknown, [], `${healthPath} が、Setupで作れない値を足りないと応答した`);
+  if (missing.length === 0) return {};
+  assert.equal(health.status, 503, `値が足りないのに、${healthPath} が ${health.status} を返した`);
+
+  const res = await request("/setup", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ names: missing }) });
+  assert.equal(res.status, 200, `Setupが ${res.status} を返した`);
+  const { version_id: responded, values } = await res.json();
+  assert.equal(responded, version_id, "Setupが自分の版のIDを返さない");
+  assert.deepEqual(Object.keys(values).sort(), [...missing].sort(), "Setupが返した値に過不足がある");
+  for (const [name, value] of Object.entries(values)) assert.ok(value && typeof value === "string", `Setupが返した ${name} が空か、文字列ではない`);
+  return values;
+};
+
 try {
   execFileSync("tar", ["-xzf", join(dir, "bundle.tar.gz"), "-C", root]);
   const config = {
@@ -36,18 +89,19 @@ try {
     version_metadata: { binding: "CF_VERSION_METADATA" },
     kv_namespaces: worker.bindings.filter((it) => it.type === "kv_namespace").map((it) => ({ binding: it.name, id: it.name })),
     vars: {
-      ...Object.fromEntries(inputs.map((it) => [it.name, "dummy"])),
+      ...Object.fromEntries(inputs.filter((it) => !it.setup).map((it) => [it.name, "dummy"])),
       NEXUS_PUBLIC_KEY: publicKey, NEXUS_URL: "https://nexus.example", HIYOCORD_MANIFEST_ID: "smoke", HIYOCORD_PRIVATE_KEY: privateKey, HIYOCORD_KEY_ALGORITHM: "ed25519",
     },
   };
-  writeFileSync(join(root, "wrangler.json"), JSON.stringify(config));
-  dev = spawn("npx", ["wrangler", "dev", "--config", join(root, "wrangler.json"), "--ip", "127.0.0.1", "--port", String(PORT)], { detached: true });
-  for (const stream of [dev.stdout, dev.stderr]) stream.on("data", (it) => (output += it));
-  for (let i = 0; ; i++) {
-    if (await request(healthPath).then(() => true, () => false)) break;
-    if (i >= 30 || dev.exitCode !== null) throw new Error("起動できない");
-    await new Promise((resolve) => setTimeout(resolve, 1000));
+  const configPath = join(root, "wrangler.json");
+  writeFileSync(configPath, JSON.stringify(config));
+  const names = inputs.filter((it) => it.setup).map((it) => it.name);
+  if (names.length > 0) {
+    Object.assign(config.vars, await createValues(configPath, names));
+    writeFileSync(configPath, JSON.stringify(config));
+    await stop();
   }
+  await start(configPath);
 
   const health = await request(healthPath);
   const { version_id } = await health.json();
@@ -83,7 +137,6 @@ try {
   console.error(output);
   throw e;
 } finally {
-  // npxが起動したプロセスもまとめて止める
-  if (dev?.pid && dev.exitCode === null) process.kill(-dev.pid);
+  await stop();
   rmSync(root, { recursive: true, force: true });
 }
