@@ -21,6 +21,7 @@
   "devDependencies": {
     "@cloudflare/vite-plugin": "1.72.1",
     "@hiyocord/hiyocord-nexus-cli": "^0.2.1",
+    "@hiyocord/hiyocord-nexus-core": "^0.8.6",
     "@types/node": "26.6.11",
     "tsx": "4.23.15",
     "typescript": "7.0.2",
