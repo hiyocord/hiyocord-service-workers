@@ -17,7 +17,8 @@ const root = mkdtempSync(join(tmpdir(), "smoke-"));
 const { publicKey, privateKey } = await getAlgorithm("ed25519").generateKeyPair();
 
 const PORT = 8799;
-const request = (path, init) => fetch(`http://127.0.0.1:${PORT}${path}`, { ...init, signal: AbortSignal.timeout(10_000) });
+const toUrl = (path) => `http://127.0.0.1:${PORT}${path}`;
+const request = (path, init) => fetch(toUrl(path), { ...init, signal: AbortSignal.timeout(10_000) });
 
 let dev;
 let output = "";
@@ -56,8 +57,10 @@ try {
   const interact = async (interaction, sign = true) => {
     const body = JSON.stringify(interaction);
     const headers = { "content-type": "application/json" };
-    const signed = sign ? await signRequest("ed25519", privateKey, headers, new TextEncoder().encode(body).buffer) : headers;
-    return request("/interactions", { method: "POST", headers: signed, body });
+    const path = "/interactions";
+    const target = { method: "POST", url: toUrl(path) };
+    const signed = sign ? await signRequest("ed25519", privateKey, target, headers, new TextEncoder().encode(body).buffer) : headers;
+    return request(path, { method: target.method, headers: signed, body });
   };
   const user = { id: "1", username: "smoke", discriminator: "0", global_name: null, avatar: null };
   const create = (name, guild_id = "1") => ({
