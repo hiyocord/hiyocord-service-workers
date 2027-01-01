@@ -31,7 +31,9 @@ if (config.routes?.length || config.route) problems.push("routesは指定でき�
 if (config.kv_namespaces?.some((it) => it.id)) problems.push("KVのIDは指定できません");
 if (Object.keys(config.vars ?? {}).length) problems.push("varsは使えません。利用者に入力してもらう値はinputsに書いてください");
 if (config.triggers?.crons?.length) problems.push("cronには対応していません");
-if (config.assets) problems.push("静的アセットには対応していません");
+// manifest.jsはコマンドの一覧を作るためのもので、Viteが自動でアセットに含める
+const assets = readdirSync(join(packageDir, "dist/client"), { recursive: true }).filter((it) => !/^(manifest\.js(\.map)?|\.assetsignore)$/.test(it));
+if (assets.length) problems.push(`静的アセットには対応していません: ${assets.join(", ")}`);
 for (const [key, value] of Object.entries(config)) {
   const items = Array.isArray(value) ? value : (value?.bindings ?? value?.producers ?? []);
   const known = ["kv_namespaces", "compatibility_flags", "rules", "definedEnvironments", "routes"];
