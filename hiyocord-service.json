@@ -1,6 +1,5 @@
 {
   "schema_version": 1,
   "id": "sample",
-  "channel": "sample-stable",
-  "public_key": "MCowBQYDK2VwAyEAMcNu8BWwFcOJvyQYdNBuBHUzz8hCJ9qQHU01hSxDHaI="
+  "channel": "sample-stable"
 }

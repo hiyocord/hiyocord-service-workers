@@ -18,12 +18,7 @@ KVを使うときは、`wrangler.jsonc` に `"kv_namespaces": [{ "binding": "DAT
 
 ## 配布する
 ### 初回だけ
-1. 署名鍵を作る
-   ```bash
-   npx gen-key --format=json
-   ```
-2. SettingsのEnvironmentsで `release` を作り、Required reviewersに自分を設定する。Secretの `RELEASE_SIGNING_KEY` に `private_key` を登録する。**秘密鍵は控えておく。** 失うと、配置済みの利用者に更新を届けられなくなる
-3. `hiyocord-service.json` の `public_key` に、`public_key` を書く
+SettingsのEnvironmentsで `release` を作り、Required reviewersに自分を設定する。
 
 ### 毎回
 1. `packages/workers/package.json` の `version` を上げてマージする
