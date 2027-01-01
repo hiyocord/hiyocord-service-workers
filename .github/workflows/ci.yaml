@@ -39,6 +39,7 @@ jobs:
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v7
       - uses: actions/download-artifact@v8
         with:
           name: release
@@ -50,7 +51,13 @@ jobs:
             echo "$tag is already released"
           else
             gh release create "$tag" release/* --title "$tag" --target "$GITHUB_SHA" --generate-notes
+
+            # nexusは、サービスを追加するときに、このReleaseから配布中のバージョンの内容を取得する
+            stable=$(jq -r .channel hiyocord-service.json)
+            gh release view "$stable" > /dev/null 2>&1 ||
+              gh release create "$stable" --title "$stable" --target "$GITHUB_SHA" --latest=false \
+                --notes "配布中のバージョンを示す。CIが更新する"
+            gh release upload "$stable" release/release.json --clobber
           fi
         env:
           GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}

@@ -6,7 +6,7 @@ hiyocordのサービスのテンプレートです。配布すると、利用者
 1. このリポジトリをテンプレートにして、公開リポジトリを作る
 2. `packages/workers/src` にコマンドを書き、`register.ts` に登録する
 3. `packages/workers/src/manifest.ts` に、名前、説明、必要な権限を書く
-4. `hiyocord-service.json` の `id` を決める。**配布した後は変えない**
+4. `hiyocord-service.json` の `id` と `channel` を決める。**配布した後は変えない**
 
 利用者に入力してもらう値(APIキーなど)は、`packages/workers/package.json` の `inputs` に書きます。Workerの環境変数として読めます。
 

@@ -1,4 +1,5 @@
 {
   "schema_version": 1,
-  "id": "sample"
+  "id": "sample",
+  "channel": "sample-stable"
 }
