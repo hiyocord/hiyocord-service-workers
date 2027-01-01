@@ -2,15 +2,13 @@ import { ApplicationCommandHandler, createBuilder } from "@hiyocord/discord-inte
 import { MessageFlags } from 'discord-api-types/v10';
 
 export default {
-  name: "test2",
-  description: "test guild command",
-  guildIds: [
-    "1195385456976724068"
-  ],
+  name: "sample",
+  description: "サービスが動いていることを確かめます",
+  guildIds: [],
   handle: async c => {
     return createBuilder(c)
       .reply()
-      .content(`hi, this response is from service worker. ${c.id}`)
+      .content("サービスは正常に動いています。")
       .flags(MessageFlags.Ephemeral)
       .build();
   }

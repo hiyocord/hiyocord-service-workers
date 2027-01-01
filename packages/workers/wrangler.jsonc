@@ -1,0 +1,11 @@
+{
+  "$schema": "../../node_modules/wrangler/config-schema.json",
+  "name": "hiyocord-service-sample",
+  "main": "./src/index.ts",
+  "compatibility_date": "2026-08-20",
+  // global_fetch_strictly_public: 同じアカウントのworkers.devにあるnexusを呼び出すために必要
+  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  "observability": { "enabled": true },
+  // 動作確認で、応答した版を見分けるために使う
+  "version_metadata": { "binding": "CF_VERSION_METADATA" }
+}

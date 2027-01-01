@@ -3,7 +3,13 @@ import { nexusVerifyMiddleware } from "@hiyocord/hiyocord-nexus-core";
 import { fetchHandler } from '@hiyocord/discord-interaction-client';
 import { resolver } from "./register";
 
-const app = new Hono<{Bindings: {HIYOCORD_SECRET: string}}>();
+const app = new Hono<{ Bindings: { NEXUS_PUBLIC_KEY?: string; CF_VERSION_METADATA?: { id: string } } }>();
+
+// updaterが新しい版に切り替える前に呼び出す。必要な設定が増えたら、ここで確かめる
+app.get("/health", (c) => {
+  const ok = Boolean(c.env.NEXUS_PUBLIC_KEY);
+  return c.json({ ok, version_id: c.env.CF_VERSION_METADATA?.id }, ok ? 200 : 503);
+});
 
 app.use("/interactions", nexusVerifyMiddleware)
 app.mount("/interactions", fetchHandler(resolver).fetch)
