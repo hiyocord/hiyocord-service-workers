@@ -23,3 +23,4 @@ jobs:
       - run: npm run build
       - name: check release artifact
         run: npm run pack
+      - run: npm run smoke
