@@ -20,6 +20,8 @@ jobs:
       - run: npm install
         env:
           NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - run: git diff package-lock.json
       - run: npm run build
       - name: check release artifact
         run: npm run pack
+      - run: npm run smoke

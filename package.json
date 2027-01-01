@@ -12,7 +12,8 @@
   },
   "scripts": {
     "build": "npm --workspaces run build",
-    "pack": "node scripts/release/pack.mjs packages/workers release"
+    "pack": "node scripts/release/pack.mjs packages/workers release",
+    "smoke": "node scripts/release/smoke.mjs release"
   },
   "workspaces": [
     "packages/workers"
