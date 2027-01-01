@@ -17,14 +17,9 @@ hiyocordのサービスのテンプレートです。配布すると、利用者
 KVを使うときは、`wrangler.jsonc` に `"kv_namespaces": [{ "binding": "DATA" }]` のようにIDなしで書きます。配置するときに利用者のKVが作られます。
 
 ## 配布する
-### 初回だけ
-SettingsのEnvironmentsで `release` を作り、Required reviewersに自分を設定する。
+`packages/workers/package.json` の `version` を上げてマージすると、CIが自動でGitHub Releaseを作成します。`version` を変えていないマージでは、何も公開しません。
 
-### 毎回
-1. `packages/workers/package.json` の `version` を上げてマージする
-2. Actionsから `release` を実行する
-
-配置済みの利用者には、1日以内に自動で届きます。メジャー版を上げる更新と、KVなどが増える更新は、自動では入りません。
+デプロイ済みの利用者の環境には、1日以内に自動で反映されます。メジャーアップデートと、KVなどのリソースが増える更新は、自動では反映されません。
 
 ## CIでの確認
 CIは、配布するのと同じ成果物を実際に動かし、`/health` と、引数のいらない全コマンドに応答するかを確かめます。依存の更新で動かなくなったことに、配布する前に気づくためです。手元では次のように実行します。
