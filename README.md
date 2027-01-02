@@ -80,8 +80,10 @@ environments: {
 CIは、配布するのと同じ成果物を実際に動かし、`/health` と、引数のいらない全コマンドに応答するかを確かめます。`setup` の値があれば、`Setup` を呼び出して作った値で動かします。依存の更新で動かなくなったことに、配布する前に気づくためです。手元では次のように実行します。
 
 ```bash
-npm run build && npm run pack && npm run smoke
+npm run check && npm run build && npm run pack && npm run smoke
 ```
+
+`npm run check` は、型を確認します。ビルドでは型の誤りを検出しません。
 
 ## 動作確認のURL
 updaterは新しい版に切り替える前に `/health` を呼びます。200と自分の版のID(`version_id`)を返さなければ、前の版に戻します。必要な設定が揃っているかも、ここで確かめてください。

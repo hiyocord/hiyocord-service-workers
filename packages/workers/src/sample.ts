@@ -1,4 +1,4 @@
-import { ApplicationCommandHandler, createBuilder } from "@hiyocord/discord-interaction-client";
+import { type ApplicationCommandHandler, createBuilder } from "@hiyocord/discord-interaction-client";
 import { MessageFlags } from 'discord-api-types/v10';
 
 export default {
