@@ -12,6 +12,7 @@
   },
   "scripts": {
     "build": "npm --workspaces run build",
+    "check": "tsc",
     "pack": "hiyocord pack packages/workers release",
     "smoke": "hiyocord smoke release"
   },
@@ -20,6 +21,7 @@
   ],
   "devDependencies": {
     "@cloudflare/vite-plugin": "1.72.1",
+    "@cloudflare/workers-types": "^5.20261229.1",
     "@hiyocord/hiyocord-nexus-cli": "^0.4.0",
     "@types/node": "26.6.11",
     "tsx": "4.23.15",

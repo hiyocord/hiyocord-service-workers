@@ -68,6 +68,7 @@ environments: {
 
 - updaterは、ログインせずに `/` を取得し、`index.html` と一致するか確かめます。`/` はログイン画面などに転送せず、データを返すAPIで認証してください
 - 画面のファイルは、ソースマップも含めて誰でも取得できます。秘密の値を含めないでください
+- `tsconfig.json` の `lib` に `"DOM"` と `"DOM.Iterable"`、`types` に `"vite/client"` を加えます。Reactを使う場合は、`"jsx": "react-jsx"` と `@types/react`、`@types/react-dom` も必要です
 - `assets` の `binding` には対応していません
 - 成果物の上限は、Workerと画面を合わせて、圧縮後20MB、展開後50MBです
 
@@ -80,8 +81,10 @@ environments: {
 CIは、配布するのと同じ成果物を実際に動かし、`/health` と、引数のいらない全コマンドに応答するかを確かめます。`setup` の値があれば、`Setup` を呼び出して作った値で動かします。依存の更新で動かなくなったことに、配布する前に気づくためです。手元では次のように実行します。
 
 ```bash
-npm run build && npm run pack && npm run smoke
+npm run check && npm run build && npm run pack && npm run smoke
 ```
+
+`npm run check` は、型を確認します。ビルドでは型の誤りを検出しません。
 
 ## 動作確認のURL
 updaterは新しい版に切り替える前に `/health` を呼びます。200と自分の版のID(`version_id`)を返さなければ、前の版に戻します。必要な設定が揃っているかも、ここで確かめてください。
