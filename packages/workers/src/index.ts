@@ -1,4 +1,4 @@
-import { Hono, type MiddlewareHandler } from "hono";
+import { Hono } from "hono";
 import { nexusVerifyMiddleware } from "@hiyocord/hiyocord-nexus-core";
 import { fetchHandler } from '@hiyocord/discord-interaction-client';
 import { resolver } from "./register";
@@ -17,8 +17,7 @@ app.get("/health", (c) => {
   return c.json({ ok, version_id: c.env.CF_VERSION_METADATA?.id }, ok ? 200 : 503);
 });
 
-// hiyocord-nexus-coreはHono 4の型を使っているため、このサービスが使うHono 5の型に合わせる。動作には互換性がある
-app.use("/interactions", nexusVerifyMiddleware as unknown as MiddlewareHandler<{ Bindings: Env }>)
+app.use("/interactions", nexusVerifyMiddleware)
 app.post("/interactions", (c) => handler.fetch(c.req.raw, c.env, c.executionCtx))
 
 export default app

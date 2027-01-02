@@ -33,7 +33,7 @@ export class Setup extends WorkerEntrypoint<Env> {
 
 利用者にも変更を許可する場合は `"editable": true` を加えます。詳しくは、hiyocord-updaterの[サービスが作る値](https://github.com/hiyocord/hiyocord-updater/blob/master/docs/design.md#サービスが作る値)を参照してください。
 
-KVを使うときは、`wrangler.jsonc` に `"kv_namespaces": [{ "binding": "DATA" }]` のようにIDなしで書きます。配置するときに利用者のKVが作られます。
+KVを使うときは、`packages/workers/cloudflare.config.ts` の `env` に `DATA: bindings.kv()` のようにIDなしで書きます。D1は `bindings.d1()` です。デプロイするときに利用者のKVやD1が作られます。
 
 ## Web画面を付ける
 Reactなどで作った画面を、Workerと一緒に配布できます。`packages/workers/index.html` を作り、`vite.config.ts` の `build` を次のように変えます。Reactを使う場合は、`@vitejs/plugin-react` も `plugins` に加えます。
@@ -57,19 +57,19 @@ environments: {
 },
 ```
 
-`wrangler.jsonc` には、Workerで処理するパスを書きます。
+`cloudflare.config.ts` の `worker` には、Workerで処理するパスを書きます。
 
-```jsonc
-"assets": {
-  "not_found_handling": "single-page-application",
-  "run_worker_first": ["/api/*", "/health", "/interactions"]
+```ts
+assets: {
+  notFoundHandling: "single-page-application",
+  runWorkerFirst: ["/api/*", "/health", "/interactions"]
 }
 ```
 
 - updaterは、ログインせずに `/` を取得し、`index.html` と一致するか確かめます。`/` はログイン画面などに転送せず、データを返すAPIで認証してください
 - 画面のファイルは、ソースマップも含めて誰でも取得できます。秘密の値を含めないでください
 - `tsconfig.json` の `lib` に `"DOM"` と `"DOM.Iterable"`、`types` に `"vite/client"` を加えます。Reactを使う場合は、`"jsx": "react-jsx"` と `@types/react`、`@types/react-dom` も必要です
-- `assets` の `binding` には対応していません
+- `bindings.assets()` には対応していません
 - 成果物の上限は、Workerと画面を合わせて、圧縮後20MB、展開後50MBです
 
 ## 配布する
