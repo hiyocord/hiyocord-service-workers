@@ -68,6 +68,7 @@ environments: {
 
 - updaterは、ログインせずに `/` を取得し、`index.html` と一致するか確かめます。`/` はログイン画面などに転送せず、データを返すAPIで認証してください
 - 画面のファイルは、ソースマップも含めて誰でも取得できます。秘密の値を含めないでください
+- `tsconfig.json` の `lib` に `"DOM"` と `"DOM.Iterable"`、`types` に `"vite/client"` を加えます。Reactを使う場合は、`"jsx": "react-jsx"` と `@types/react`、`@types/react-dom` も必要です
 - `assets` の `binding` には対応していません
 - 成果物の上限は、Workerと画面を合わせて、圧縮後20MB、展開後50MBです
 
