@@ -35,6 +35,42 @@ export class Setup extends WorkerEntrypoint<Env> {
 
 KVを使うときは、`wrangler.jsonc` に `"kv_namespaces": [{ "binding": "DATA" }]` のようにIDなしで書きます。配置するときに利用者のKVが作られます。
 
+## Web画面を付ける
+Reactなどで作った画面を、Workerと一緒に配布できます。`packages/workers/index.html` を作り、`vite.config.ts` の `build` を次のように変えます。Reactを使う場合は、`@vitejs/plugin-react` も `plugins` に加えます。
+
+```ts
+build: {
+  target: "es2022",
+  sourcemap: true
+},
+environments: {
+  client: {
+    build: {
+      rollupOptions: {
+        input: { manifest: "src/manifest.ts", index: "index.html" },
+        // manifest.jsは、コマンドの一覧を作るために、固定の名前とexportが必要
+        preserveEntrySignatures: "strict",
+        output: { entryFileNames: (it) => (it.name === "manifest" ? "manifest.js" : "assets/[name]-[hash].js") }
+      }
+    }
+  }
+},
+```
+
+`wrangler.jsonc` には、Workerで処理するパスを書きます。
+
+```jsonc
+"assets": {
+  "not_found_handling": "single-page-application",
+  "run_worker_first": ["/api/*", "/health", "/interactions"]
+}
+```
+
+- updaterは、ログインせずに `/` を取得し、`index.html` と一致するか確かめます。`/` はログイン画面などに転送せず、データを返すAPIで認証してください
+- 画面のファイルは、ソースマップも含めて誰でも取得できます。秘密の値を含めないでください
+- `assets` の `binding` には対応していません
+- 成果物の上限は、Workerと画面を合わせて、圧縮後20MB、展開後50MBです
+
 ## 配布する
 `packages/workers/package.json` の `version` を上げてマージすると、CIが自動でGitHub Releaseを作成します。`version` を変えていないマージでは、何も公開しません。
 

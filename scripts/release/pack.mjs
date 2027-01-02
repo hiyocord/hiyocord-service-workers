@@ -7,7 +7,7 @@ import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { cpSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join, resolve } from "node:path";
+import { dirname, join, relative, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { gzipSync } from "node:zlib";
 import { createManifest } from "@hiyocord/hiyocord-nexus-core";
@@ -31,9 +31,15 @@ if (config.routes?.length || config.route) problems.push("routesは指定でき�
 if (config.kv_namespaces?.some((it) => it.id)) problems.push("KVのIDは指定できません");
 if (Object.keys(config.vars ?? {}).length) problems.push("varsは使えません。利用者に入力してもらう値はinputsに書いてください");
 if (config.triggers?.crons?.length) problems.push("cronには対応していません");
-// manifest.jsはコマンドの一覧を作るためのもので、Viteが自動でアセットに含める
-const assets = readdirSync(join(packageDir, "dist/client"), { recursive: true }).filter((it) => !/^(manifest\.js(\.map)?|\.assetsignore)$/.test(it));
-if (assets.length) problems.push(`静的アセットには対応していません: ${assets.join(", ")}`);
+// manifest.jsはコマンドの一覧を作るためのもので、Viteが自動でアセットに含める。配信はしない
+const clientDir = join(packageDir, "dist/client");
+const assets = readdirSync(clientDir, { recursive: true, withFileTypes: true })
+  .filter((it) => it.isFile())
+  .map((it) => relative(clientDir, join(it.parentPath, it.name)))
+  .filter((it) => !/^(manifest\.js(\.map)?|\.assetsignore)$/.test(it));
+// updaterは、/ の内容がindex.htmlと一致するかで、新しいバージョンに切り替わったか確かめる
+if (assets.length && !assets.includes("index.html")) problems.push(`静的アセットにはindex.htmlが必要です: ${assets.join(", ")}`);
+if (config.assets?.binding) problems.push("assetsのbindingには対応していません");
 for (const [key, value] of Object.entries(config)) {
   const items = Array.isArray(value) ? value : (value?.bindings ?? value?.producers ?? []);
   const known = ["kv_namespaces", "compatibility_flags", "rules", "definedEnvironments", "routes"];
@@ -52,10 +58,11 @@ const { id: _id, base_url, public_key, signature_algorithm, ...manifest } = crea
 const staging = mkdtempSync(join(tmpdir(), "release-"));
 try {
   for (const it of modules) cpSync(join(workerDir, it), join(staging, "worker", it));
+  for (const it of assets) cpSync(join(clientDir, it), join(staging, "assets", it));
   // 同じ入力から同じファイルができるように、順序と属性を固定する
   const tar = execFileSync(
     "tar",
-    ["--sort=name", "--mtime=@0", "--owner=0", "--group=0", "--numeric-owner", "--mode=u=rwX,go=rX", "--format=ustar", "-cf", "-", "-C", staging, "worker"],
+    ["--sort=name", "--mtime=@0", "--owner=0", "--group=0", "--numeric-owner", "--mode=u=rwX,go=rX", "--format=ustar", "-cf", "-", "-C", staging, ...readdirSync(staging).sort()],
     { maxBuffer: 256 * 1024 * 1024 }
   );
   const bundle = gzipSync(tar, { level: 9 });
@@ -76,6 +83,13 @@ try {
         ...(config.kv_namespaces ?? []).map((it) => ({ type: "kv_namespace", name: it.binding })),
         { type: "version_metadata", name: config.version_metadata.binding },
       ],
+      ...(assets.length && {
+        assets: {
+          html_handling: config.assets?.html_handling,
+          not_found_handling: config.assets?.not_found_handling,
+          run_worker_first: config.assets?.run_worker_first,
+        },
+      }),
     },
     bundle: { file: "bundle.tar.gz", size: bundle.length, sha256: createHash("sha256").update(bundle).digest("hex") },
   };

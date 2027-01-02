@@ -86,6 +86,7 @@ try {
     rules: [{ type: "ESModule", globs: ["**/*.js"] }],
     compatibility_date: worker.compatibility_date,
     compatibility_flags: worker.compatibility_flags,
+    ...(worker.assets && { assets: { ...worker.assets, directory: "assets" } }),
     version_metadata: { binding: "CF_VERSION_METADATA" },
     kv_namespaces: worker.bindings.filter((it) => it.type === "kv_namespace").map((it) => ({ binding: it.name, id: it.name })),
     vars: {
@@ -107,6 +108,12 @@ try {
   const { version_id } = await health.json();
   assert.equal(health.status, 200, `${healthPath} が ${health.status} を返した`);
   assert.ok(version_id, `${healthPath} が版のIDを返さない`);
+
+  if (worker.assets) {
+    const res = await request("/", { redirect: "manual" });
+    assert.equal(res.status, 200, `/ が ${res.status} を返した`);
+    assert.equal(await res.text(), readFileSync(join(root, "assets/index.html"), "utf8"), "/ の内容がindex.htmlと一致しない");
+  }
 
   const interact = async (interaction, sign = true) => {
     const body = JSON.stringify(interaction);
